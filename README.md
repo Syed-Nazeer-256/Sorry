@@ -23,4 +23,4 @@ A public Pages site can be opened by anyone with the link, so keep private detai
 
 ## Edit the words
 
-All text is in the `T` object inside `index.html`. Naming the actual thing you did makes the apology far stronger than the general lines.
+All text is in the `T` object inside `index.html`.
