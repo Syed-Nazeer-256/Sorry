@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I'm sorry</title>
+<style>
+  :root { --bg:#14101a; --ink:#f6efe9; --soft:#b9aebf; --accent:#ff8fa3; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { min-height:100vh; background:radial-gradient(circle at 50% 0%,#2b1d35,var(--bg) 70%); color:var(--ink);
+         font:1.15rem/1.8 Georgia,"Noto Serif",serif; display:flex; flex-direction:column; align-items:center; padding:24px; }
+  nav { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
+  button { font:inherit; color:var(--ink); background:transparent; border:1px solid #ffffff30; border-radius:999px; padding:4px 16px; cursor:pointer; }
+  nav button { font-size:.85rem; }
+  button:hover, button:focus-visible { border-color:var(--accent); }
+  button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#1b0f16; }
+  main { flex:1; width:100%; max-width:620px; display:flex; flex-direction:column; justify-content:center; text-align:center; padding:40px 0; }
+  h1 { font-size:clamp(2.4rem,9vw,4.4rem); line-height:1.25; color:var(--accent); margin-bottom:24px; }
+  p { margin-bottom:14px; color:var(--soft); opacity:0; transform:translateY(10px); transition:opacity .8s,transform .8s; }
+  p.show { opacity:1; transform:none; }
+  #ask { margin-top:24px; }
+  #ask .row { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:12px; }
+  #reply { margin-top:20px; min-height:2em; color:var(--ink); }
+  .heart { position:fixed; bottom:-40px; color:var(--accent); pointer-events:none; animation:rise 4s linear forwards; }
+  @keyframes rise { to { transform:translateY(-110vh) rotate(30deg); opacity:0; } }
+  @media (prefers-reduced-motion:reduce) { p { transition:none; } .heart { display:none; } }
+</style>
+</head>
+<body>
+<nav id="langs" aria-label="Language"></nav>
+<main>
+  <h1 id="title"></h1>
+  <div id="lines"></div>
+  <div id="ask">
+    <div id="question"></div>
+    <div class="row"><button id="yes"></button><button id="later"></button></div>
+    <div id="reply" aria-live="polite"></div>
+  </div>
+</main>
+
+<script>
+// Each entry: language name, title, message lines, question, yes, not yet, reply to yes, reply to not yet
+const T = {
+  en: ["English", "I'm sorry", ["I hurt you, and that is on me.", "No excuses. No \"but\".", "What you felt is real, and it matters to me.", "I want to do better, and show it rather than just say it."],
+       "Can you forgive me?", "Yes", "Not yet", "Thank you. I will not take it lightly.", "That's okay. Take all the time you need."],
+  hi: ["हिन्दी", "मुझे माफ़ करना", ["मेरी वजह से तुम्हें दुख पहुँचा, और यह मेरी गलती है।", "कोई बहाना नहीं। कोई \"लेकिन\" नहीं।", "तुमने जो महसूस किया, वह सच है और मेरे लिए मायने रखता है।", "मेरी कोशिश रहेगी कि यह बात शब्दों से नहीं, कामों से दिखे।"],
+       "क्या मुझे माफ़ी मिलेगी?", "हाँ", "अभी नहीं", "शुक्रिया। इस भरोसे की कद्र रहेगी।", "कोई बात नहीं। जितना समय चाहिए, लो।"],
+  ur: ["اردو", "مجھے معاف کر دو", ["میری وجہ سے تمہیں دکھ پہنچا، اور یہ میری غلطی ہے۔", "کوئی بہانہ نہیں۔ کوئی \"لیکن\" نہیں۔", "تم نے جو محسوس کیا وہ سچ ہے، اور میرے لیے اہم ہے۔", "میری کوشش رہے گی کہ یہ بات لفظوں سے نہیں، عمل سے نظر آئے۔"],
+       "کیا مجھے معافی ملے گی؟", "ہاں", "ابھی نہیں", "شکریہ۔ اس بھروسے کی قدر رہے گی۔", "کوئی بات نہیں۔ جتنا وقت چاہیے، لو۔"],
+  te: ["తెలుగు", "నన్ను క్షమించు", ["నా వల్ల నీకు బాధ కలిగింది. ఆ తప్పు నాదే.", "సాకులు లేవు. \"కానీ\" అనే మాట లేదు.", "నీకు కలిగిన బాధ నిజమైనది, అది నాకు ముఖ్యం.", "మాటల్లో కాదు, చేతల్లో మారి చూపించాలనుకుంటున్నాను."],
+       "నన్ను క్షమిస్తావా?", "అవును", "ఇంకా లేదు", "ధన్యవాదాలు. ఈ నమ్మకాన్ని తేలికగా తీసుకోను.", "పర్వాలేదు. నీకు కావలసినంత సమయం తీసుకో."],
+  ta: ["தமிழ்", "என்னை மன்னித்துவிடு", ["என்னால் உனக்கு வலி ஏற்பட்டது. அது என் தவறு.", "சாக்குப்போக்கு இல்லை. \"ஆனால்\" என்பதும் இல்லை.", "நீ உணர்ந்தது உண்மை, அது எனக்கு முக்கியம்.", "சொல்லில் மட்டும் அல்ல, செயலில் மாறிக் காட்ட விரும்புகிறேன்."],
+       "என்னை மன்னிப்பாயா?", "ஆம்", "இன்னும் இல்லை", "நன்றி. இந்த நம்பிக்கையை மதிப்பேன்.", "பரவாயில்லை. உனக்குத் தேவையான நேரம் எடுத்துக்கொள்."],
+  kn: ["ಕನ್ನಡ", "ನನ್ನನ್ನು ಕ್ಷಮಿಸು", ["ನನ್ನಿಂದ ನಿನಗೆ ನೋವಾಯಿತು. ಆ ತಪ್ಪು ನನ್ನದೇ.", "ನೆಪಗಳಿಲ್ಲ. \"ಆದರೆ\" ಎಂಬ ಮಾತಿಲ್ಲ.", "ನಿನಗಾದ ನೋವು ನಿಜ, ಅದು ನನಗೆ ಮುಖ್ಯ.", "ಬರೀ ಮಾತಲ್ಲಿ ಅಲ್ಲ, ನಡತೆಯಲ್ಲಿ ಬದಲಾಗಿ ತೋರಿಸಬೇಕೆಂದಿದ್ದೇನೆ."],
+       "ನನ್ನನ್ನು ಕ್ಷಮಿಸುವೆಯಾ?", "ಹೌದು", "ಇನ್ನೂ ಇಲ್ಲ", "ಧನ್ಯವಾದಗಳು. ಈ ನಂಬಿಕೆಯನ್ನು ಹಗುರವಾಗಿ ಕಾಣುವುದಿಲ್ಲ.", "ಪರವಾಗಿಲ್ಲ. ನಿನಗೆ ಬೇಕಾದಷ್ಟು ಸಮಯ ತೆಗೆದುಕೋ."],
+  ar: ["العربية", "أعتذر لك", ["لقد آلمتك، وهذا خطئي.", "بلا أعذار، وبلا \"لكن\".", "ما شعرت به حقيقي، وهو مهم عندي.", "أريد أن أكون أفضل، وأن أثبت ذلك بالفعل لا بالقول."],
+       "هل تسامحني؟", "نعم", "ليس بعد", "شكرًا لك. لن أستهين بذلك.", "لا بأس. خذ ما تحتاج من وقت."],
+  es: ["Español", "Lo siento", ["Te hice daño, y la responsabilidad es mía.", "Sin excusas. Sin \"peros\".", "Lo que sentiste es real y me importa.", "Quiero hacerlo mejor y demostrarlo, no solo decirlo."],
+       "¿Me perdonas?", "Sí", "Todavía no", "Gracias. No me lo tomaré a la ligera.", "Está bien. Tómate el tiempo que necesites."],
+  fr: ["Français", "Pardon", ["Je t'ai fait du mal, et c'est ma faute.", "Pas d'excuses. Pas de « mais ».", "Ce que tu as ressenti est réel, et ça compte pour moi.", "Je veux faire mieux, et le montrer au lieu de seulement le dire."],
+       "Tu me pardonnes ?", "Oui", "Pas encore", "Merci. Je ne le prendrai pas à la légère.", "C'est normal. Prends tout le temps qu'il te faut."],
+  ja: ["日本語", "ごめんなさい", ["あなたを傷つけたのは、私の責任です。", "言い訳も「でも」もありません。", "あなたが感じたことは本物で、私にとって大切です。", "言葉だけでなく、行動で変わっていきたいです。"],
+       "許してもらえますか？", "はい", "まだ", "ありがとう。この気持ちを大切にします。", "大丈夫です。ゆっくり考えてください。"]
+};
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const to = params.get("to") || "Navya", from = params.get("from");
+let timers = [];
+
+function show(code) {
+  const [, title, lines, question, yes, later, yesReply, laterReply] = T[code];
+  timers.forEach(clearTimeout);
+  timers = [];
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === "ar" || code === "ur" ? "rtl" : "ltr";
+  document.title = title;
+  $("title").textContent = to ? `${to}, ${title}` : title;
+
+  const all = from ? [...lines, `— ${from}`] : lines;
+  $("lines").replaceChildren(...all.map((text, i) => {
+    const p = document.createElement("p");
+    p.textContent = text;
+    timers.push(setTimeout(() => p.classList.add("show"), 400 + i * 900));
+    return p;
+  }));
+
+  $("question").textContent = question;
+  $("yes").textContent = yes;
+  $("later").textContent = later;
+  $("reply").textContent = "";
+  $("yes").onclick = () => { $("reply").textContent = yesReply; hearts(); };
+  $("later").onclick = () => { $("reply").textContent = laterReply; };
+  for (const b of $("langs").children) b.setAttribute("aria-pressed", b.dataset.code === code);
+}
+
+function hearts() {
+  for (let i = 0; i < 24; i++) {
+    const h = document.createElement("span");
+    h.className = "heart";
+    h.textContent = "♥";
+    h.style.left = Math.random() * 95 + "vw";
+    h.style.fontSize = 1 + Math.random() * 2 + "rem";
+    h.style.animationDelay = Math.random() + "s";
+    h.onanimationend = () => h.remove();
+    document.body.append(h);
+  }
+}
+
+for (const [code, entry] of Object.entries(T)) {
+  const b = document.createElement("button");
+  b.textContent = entry[0];
+  b.dataset.code = code;
+  b.onclick = () => show(code);
+  $("langs").append(b);
+}
+
+const wanted = params.get("lang") || navigator.language.slice(0, 2);
+show(Object.hasOwn(T, wanted) ? wanted : "en");
+</script>
+</body>
+</html>
